@@ -19,7 +19,7 @@ Bounds for which the level of available verification is currently at minimal lev
 | [1c](https://teorth.github.io/optimizationproblems/constants/1c.html) | Barnard–Steinerberger autocorrelation constant | 0.4103781957 | 0.41076715 (0.4107533*) |
 | [1d](https://teorth.github.io/optimizationproblems/constants/1d.html) | Signed third autocorrelation constant | 1 (1.333333333*) | 1.451299568 |
 | [2](https://teorth.github.io/optimizationproblems/constants/2a.html) | Crouzeix constant | 2 | 2 |
-| [3a](https://teorth.github.io/optimizationproblems/constants/3a.html) | Gyarmati-Hennecart-Ruzsa sum-difference constant | 1.21418 (1.214181425*) | 1.30436568 (1.303816711*) |
+| [3a](https://teorth.github.io/optimizationproblems/constants/3a.html) | Gyarmati-Hennecart-Ruzsa sum-difference constant | 1.214181425 | 1.30436568 (1.303816711*) |
 | [3b](https://teorth.github.io/optimizationproblems/constants/3b.html) | Kakeya sums-differences constant | 1.77898884 (1.792481250*) | 1.82378855 (1.820888052*) |
 | [3c](https://teorth.github.io/optimizationproblems/constants/3c.html) | 4-slope Kakeya-type sum-difference constant | 1.699226404 | 1.75 (1.749405773*) |
 | [3d](https://teorth.github.io/optimizationproblems/constants/3d.html) | Single-set sum-difference exponent | 2 | 2 |
@@ -55,7 +55,7 @@ Bounds for which the level of available verification is currently at minimal lev
 | [20b](https://teorth.github.io/optimizationproblems/constants/20b.html) | Isotropic constant of a log-concave probability measure | $1/e$ | $4e^{1/\sqrt{10}}/\sqrt{15\pi e}\approx 0.484873$ (0.3678794412*) |
 | [20c](https://teorth.github.io/optimizationproblems/constants/20c.html) | KLS constant for log-concave probability measures | $\sqrt{3} \approx 1.73205$ ($\sqrt{2\pi} \approx 2.50663$*) | $5\sqrt{\pi} \approx 8.86227$ (5.88867*) |
 | [21a](https://teorth.github.io/optimizationproblems/constants/21a.html) | de Bruijn–Newman constant | 0 | 0.2 (0*) |
-| [21b](https://teorth.github.io/optimizationproblems/constants/21b.html) | de Bruijn–Newman constant of the principal Epstein zeta function of discriminant −15 | >0.3052707130* | <0.3052707131* |
+| [21b](https://teorth.github.io/optimizationproblems/constants/21b.html) | de Bruijn–Newman constant of the principal Epstein zeta function of discriminant −15 | >0.3052707130 | <0.3052707131* |
 | [21c](https://teorth.github.io/optimizationproblems/constants/21c.html) | de Bruijn–Newman constant of the Davenport–Heilbronn function | >0.2306073618* | <0.2306073619* |
 | [22a](https://teorth.github.io/optimizationproblems/constants/22a.html) | Tight knot constant | 1.647 (6.138*) | 9.3405 (8.56883943*) |
 | [22b](https://teorth.github.io/optimizationproblems/constants/22b.html) | Tight alternating knot constant | 0.0833 ($4/\sqrt{5} \approx 1.78885$*)  | 6.9688 (6.96234*) |
