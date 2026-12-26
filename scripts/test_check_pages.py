@@ -470,6 +470,51 @@ def test_w5_still_fires_when_only_an_asterisked_row_carries_the_figure():
     assert [c for c, _, _ in out] == ["W5"]
 
 
+def test_w7_short_cell_left_behind_by_a_newer_row():
+    # 3a after #1483: the README kept 1.21418, the older [O2026] row, though the
+    # newest unasterisked row is 1.214181425...; the cell's own ulp (1e-5) hid it.
+    page = _tbl(["$1.21418$ | [O] | old.",
+                 r"$> \frac{1214181425095974371}{10^{18}} = 1.214181425095974371$ | [D] | new."], side="lower")
+    out = check_pages.certified_half_stale("3a", ["Ex", "1.21418 (1.214181425*)", ""], page, "README.md:22")
+    assert [c for c, _, _ in out] == ["W7"]
+    # The same short cell is a fair abbreviation when it is not some older row's figure.
+    page2 = _tbl([r"$> \frac{1214181425095974371}{10^{18}} = 1.214181425095974371$ | [D] | new."], side="lower")
+    assert check_pages.certified_half_stale("3a", ["Ex", "1.21418", ""], page2, "README.md:22") == []
+    # A closed form shown short (5/9 as 0.5556) stays quiet.
+    page3 = _tbl([r"$\frac{5}{9} \approx 0.5556$ | [A] | |"])
+    assert check_pages.certified_half_stale("5b", ["Ex", "", "0.5556"], page3, "README.md:31") == []
+
+
+def test_w7_fully_asterisked_cell_with_a_certified_row():
+    # 21b after #1493: the page row lost its marker, the README cell did not.
+    page = _tbl([r"$>0.30527071302430734025933741421668949936919662459971$* | [T] | |",
+                 r"$\ge \frac{30527071302430734025933741421668949936919662459971549503767384451189551146161044}{10^{80}}$ | [D] | |"],
+                side="lower")
+    out = check_pages.certified_half_stale("21b", ["Ex", ">0.3052707130*", ""], page, "README.md:58")
+    assert [c for c, _, _ in out] == ["W7"] and "no certified" in out[0][2]
+    assert check_pages.certified_half_stale("21b", ["Ex", ">0.3052707130", ""], page, "README.md:58") == []
+
+
+def test_frac_over_power_of_ten_parses():
+    v, u = bounds.parse_bound_with_tol(r"$\ge \frac{12345}{10^{4}}$")
+    assert v == Decimal("1.2345") and u == 0
+    assert bounds.parse_bound_with_tol(r"\frac{3}{2^5}")[0] == Decimal(3) / 32
+
+
+def test_w15_progress_order():
+    lines = ["## Recent progress", "",
+             "- [1a](x) **b:** foo by A, 25 Dec 2026.",
+             "- [2a](x) **b:** bar by B, 26 Dec 2026.",
+             "- [3a](https://e/2026-12-30) **b:** baz by C, 24 Dec 2026 (previously 1 Jan 2027).",
+             "- an undated entry",
+             "- [4a](x) **b:** qux by D, 20 Dec 2026."]
+    out = check_pages.progress_order(lines)
+    assert [w for _, w, _ in out] == ["progress.md:4"]
+    # With the merge base, an old reversal is not blamed on the branch.
+    assert check_pages.progress_order(lines, before=lines) == []
+    assert check_pages.entry_date(lines[4]).isoformat() == "2026-12-24"
+
+
 if __name__ == "__main__":
     for name, fn in sorted(globals().items()):
         if name.startswith("test_") and callable(fn):

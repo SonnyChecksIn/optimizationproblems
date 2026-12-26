@@ -21,6 +21,10 @@ It catches the defects that CONTRIBUTING.md describes and that have needed manua
       or withdrawn row is being presented as certified (MAINTENANCE defect #9)
   W13 a lower bound decreases or an upper bound increases within one table.
       Triage reports new reversals. Use --check-order to include historical ones.
+  W15 a progress.md entry dated later than the entry above it (the list is newest first).
+      The date read is the first "D Mon YYYY" in the entry outside link targets, which is
+      the event date by convention but can be a cited preprint's. Triage reports entries a
+      branch adds out of order; --check-order lists the historical ones too.
   W10 a README label that has lost step with its variant family (bare when siblings
       exist, or lettered when it is the sole variant)
   W11 a reference entry placed outside "## References" (e.g. under "## Contribution notes")
@@ -68,6 +72,7 @@ Usage:  python3 scripts/check_pages.py [--check-order] [repo_root]
 Exit status is 1 if any E-level problem is found. Pure Python 3 standard library.
 """
 import argparse
+import datetime
 import math
 import os
 import re
@@ -484,6 +489,30 @@ def bound_order(text, rel, before=""):
     return out
 
 
+def _cell_tol(cell_txt, cell_ulp, best_v, best_ulp, best_raw, page_text):
+    """Rounding tolerance for comparing a README cell half with the page's best row.
+
+    A cell may be the best row cut short, so its own ulp is normally a fair
+    allowance (5/9 shown as 0.5556 is fine). The exception is a cell whose
+    number is printed on an *older* row of the page and not on the best row:
+    that cell is the old value left behind, not an abbreviation, and its coarse
+    ulp must not hide the newer row. 3a after #1483 kept 1.21418, the [O2026]
+    row, against 1.214181425095974371. There the allowance is capped at one
+    ulp of the page value at README_SIG figures (or the page value's own ulp
+    if that is coarser).
+    """
+    with localcontext() as ctx:
+        ctx.prec = CALC_PREC
+        tol = max(cell_ulp, best_ulp)
+        m = NUM.search(cell_txt or "")
+        if m and best_v:
+            x = m.group(0)
+            older = any(x in marks for _, marks in bound_cells(page_text))
+            if older and x not in NUM.findall(best_raw):
+                cap = Decimal(1).scaleb(best_v.adjusted() - README_SIG + 1)
+                tol = max(best_ulp, min(cell_ulp, cap))
+        return tol * Decimal("1.0001")
+
 def certified_half_stale(cid, cells, page_text, where):
     """W7: the unmarked half of the cell must match the best unmarked row on the page."""
     out = []
@@ -492,13 +521,17 @@ def certified_half_stale(cid, cells, page_text, where):
         best = best_row(rows[which], which, unstarred_only=True)
         if best is None:
             continue
-        (_, cert_val, cert_ulp), _ = parse_readme_cell_halves(cell)
+        (cert_txt, cert_val, cert_ulp), _ = parse_readme_cell_halves(cell)
+        best_v, best_ulp, _, best_raw, _ = best
+        if cert_txt is None:
+            # The whole cell is asterisked although the page has a certified row
+            # (21b after #1493 cleared the marker on the page only).
+            out.append(("W7", where, f"[{cid}] README shows no certified {which} bound, but the page "
+                                     f"has the unasterisked row {best_raw}"))
+            continue
         if cert_val is None:
             continue
-        best_v, best_ulp, _, best_raw, _ = best
-        with localcontext() as ctx:
-            ctx.prec = CALC_PREC
-            tol = max(cert_ulp, best_ulp) * Decimal("1.0001")
+        tol = _cell_tol(cert_txt, cert_ulp, best_v, best_ulp, best_raw, page_text)
         if _strictly_better(best_v, cert_val, tol, which):
             out.append(("W7", where, f"[{cid}] README's certified {which} bound is weaker than the best "
                                      f"unasterisked row on the page, {best_raw}"))
@@ -569,6 +602,43 @@ def repeated_progress(lines, rel="progress.md"):
                         f"Recent progress entry repeats {rel}:{seen[line]} verbatim"))
         else:
             seen[line] = ln + 1
+    return out
+
+
+_MONTHS = {m: i for i, m in enumerate(
+    "Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec".split(), 1)}
+_ENTRY_DATE = re.compile(r"\b(\d{1,2})\s+(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*\.?,?\s+(\d{4})\b")
+
+
+def entry_date(line):
+    """The first "D Mon YYYY" date in a progress entry, ignoring link targets, or None."""
+    m = _ENTRY_DATE.search(re.sub(r"\]\([^)]*\)", "]", line))
+    if not m:
+        return None
+    try:
+        return datetime.date(int(m.group(3)), _MONTHS[m.group(2)], int(m.group(1)))
+    except ValueError:
+        return None
+
+
+def progress_order(lines, rel="progress.md", before=None):
+    """W15: an entry dated later than the nearest dated entry above it.
+
+    With `before` (the merge base's lines), only pairs whose lower entry is new
+    on the branch are reported, so a branch is not blamed for old disorder.
+    """
+    old = None if before is None else {l.strip() for l in before}
+    out, above = [], None
+    for ln, line in enumerate(lines, 1):
+        if not line.startswith("- "):
+            continue
+        d = entry_date(line)
+        if d is None:
+            continue
+        if above and d > above[0] and (old is None or line.strip() not in old):
+            out.append(("W15", f"{rel}:{ln}", f"entry dated {d:%d %b %Y} sits below an entry dated "
+                                              f"{above[0]:%d %b %Y} ({rel}:{above[1]}); the list is newest first"))
+        above = (d, ln)
     return out
 
 
@@ -694,14 +764,13 @@ def missing_from_readme(cid, cells, page_text, where):
             sym = norm_sym(target_txt)
             if sym and sym == sym_lhs(best_raw):
                 continue  # best row already matches the unparsed closed-form half
-        shown = [(v, u) for v, u in ((cert_val, cert_ulp), (star_val, star_ulp)) if v is not None]
+        shown = [(v, u, t) for v, u, t in ((cert_val, cert_ulp, cert_txt), (star_val, star_ulp, star_txt))
+                 if v is not None]
         if not shown:
             continue
-        readme_best_v, readme_best_u = (min(shown, key=lambda item: item[0]) if which == "upper"
-                                        else max(shown, key=lambda item: item[0]))
-        with localcontext() as ctx:
-            ctx.prec = CALC_PREC
-            tol = max(readme_best_u, best_ulp) * Decimal("1.0001")
+        readme_best_v, readme_best_u, readme_best_t = (min(shown, key=lambda item: item[0]) if which == "upper"
+                                                       else max(shown, key=lambda item: item[0]))
+        tol = _cell_tol(readme_best_t, readme_best_u, best_v, best_ulp, best_raw, page_text)
         if _strictly_better(best_v, readme_best_v, tol, which):
             mark = "*" if best_st else ""
             shown_v = f"{best_v:.15g}" if len(best_v.as_tuple().digits) > 32 else str(best_v)
@@ -810,6 +879,8 @@ def main(root, check_order=False):
         problems += control_damage(progress_path, "progress.md")
         problems += repeated_progress(progress, "progress.md")
         problems += literal_math_progress(progress, "progress.md")
+        if check_order:
+            problems += progress_order(progress, "progress.md")
     else:
         problems += [("E9", "progress.md", "the Recent progress list is missing")]
     problems += repeated_progress(readme, "README.md")

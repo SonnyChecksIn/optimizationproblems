@@ -97,6 +97,8 @@ FRAC = re.compile(r"\\[dt]?frac\s*\{\s*(-?\d+)\s*\}\s*\{\s*(\d+)\s*\}")
 RATIO = re.compile(r"(?<![\d.])(-?\d+)\s*/\s*(\d+)(?![\d.])")
 _FRAC_EXPR = re.compile(r"\\[dt]?frac\s*\{\s*(-?\d+(?:\.\d+)?)\s*\}\s*\{\s*(\d+(?:\.\d+)?)\s*\}")
 _COMPACT_FRAC = re.compile(r"\\([dt]?frac)\s*(\d)\s*(\d)")
+# \frac{N}{10^{80}}: 21b's certified row, invisible to W6/W7 until 26 Dec 2026.
+_FRAC_POW = re.compile(r"\\[dt]?frac\s*\{\s*(-?\d+)\s*\}\s*\{\s*(\d+)\s*\^\s*(?:\{\s*(\d+)\s*\}|(\d))\s*\}")
 _RATIO_EXPR = re.compile(r"(?<![\w.])(-?\d+)\s*/\s*(\d+)(?![\w.])")
 _RATIO_POW = re.compile(r"^(-?\d+)\s*/\s*(2|10)\s*\^\s*(?:\{\s*(\d+)\s*\}|(\d+))$")
 _SCALED_POW2 = re.compile(r"(-?\d+(?:\.\d+)?)\s*(?:\\cdot|\\times|\*|×)\s*2\s*\^\s*\{\s*(-?\d+)\s*\}")
@@ -215,6 +217,10 @@ def _parse_atomic_bound(expr):
         m = _FRAC_EXPR.fullmatch(t)
         if m and Decimal(m.group(2)) != 0:
             return Decimal(m.group(1)) / Decimal(m.group(2)), Decimal(0)
+        m = _FRAC_POW.fullmatch(t)
+        if m and int(m.group(2)) != 0:
+            exp = int(m.group(3) if m.group(3) is not None else m.group(4))
+            return Decimal(m.group(1)) / (Decimal(m.group(2)) ** exp), Decimal(0)
         m = _RATIO_POW.fullmatch(t)
         if m:
             exp = int(m.group(3) if m.group(3) is not None else m.group(4))

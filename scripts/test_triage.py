@@ -742,6 +742,18 @@ def test_short_trims_a_long_parsed_value():
     assert len(triage._short(long)) == 25
     assert triage._short("0.4097321837") == "0.4097321837"
 
+def test_post_merge_comments():
+    comments = [(5, "alice", "Replayed the certificate independently.\nDetails...", "2026-12-26T10:00:00Z"),
+                (5, "alice", "before merge", "2026-12-24T10:00:00Z"),
+                (5, triage.OWNER, "thanks, merged", "2026-12-26T11:00:00Z"),
+                (6, "bob", "an issue thread", "2026-12-26T12:00:00Z"),
+                (7, "carol", "closed unmerged", "2026-12-26T12:00:00Z")]
+    out = triage.post_merge_comments(comments, {5: "2026-12-25T00:00:00Z", 7: None})
+    assert list(out) == [5] and len(out[5]) == 1
+    when, who, first, _ = out[5][0]
+    assert who == "alice" and first.startswith("Replayed")
+
+
 if __name__ == "__main__":
     for name, fn in sorted(globals().items()):
         if name.startswith("test_") and callable(fn):

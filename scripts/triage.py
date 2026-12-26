@@ -40,6 +40,7 @@ Requires `gh` on PATH and authenticated. Pure standard library otherwise.
 """
 import argparse
 import collections
+import datetime
 from decimal import Decimal
 import json
 import os
@@ -49,7 +50,7 @@ import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import bounds  # noqa: E402
-from check_pages import bound_order  # noqa: E402
+from check_pages import bound_order, progress_order  # noqa: E402
 
 # Pull request titles carry mathematics -- superscripts, dashes, accented names.
 # On a cp1252 console, printing one raised UnicodeEncodeError and the report
@@ -150,6 +151,28 @@ def fold_comment(n, who, body, when, replays, objections, asked, owner=None):
     if who == owner and ASKED.search(body):
         if n not in asked or when > asked[n][0]:
             asked[n] = (when, who)
+
+
+def post_merge_comments(comments, merged_at, owner=None):
+    """Comments posted on a merged pull request after it was merged.
+
+    A replay, a dispute or an erratum often arrives after the merge (#1197 on
+    4a, the AI-run checks on #1484 and #1497), and the open-PR buckets never
+    look there. `comments` is [(number, login, body, created_iso)] for closed
+    threads; `merged_at` maps a number to its merge time, or None if the
+    thread is an issue or a PR closed unmerged. The maintainer's own comments
+    are skipped. Returns {number: [(created, login, first line, signals)]}.
+    """
+    owner = OWNER if owner is None else owner
+    out = collections.defaultdict(list)
+    for n, who, body, when in comments:
+        m = merged_at.get(n)
+        if not m or who == owner or when <= m:
+            continue
+        signals = [name for name, rx in (("replay", REPLAY), ("objection", OBJECT)) if rx.search(body)]
+        first = next((l.strip() for l in body.splitlines() if l.strip()), "")
+        out[n].append((when, who, first[:110], signals))
+    return out
 
 
 def die(msg):
@@ -1068,6 +1091,8 @@ def main(argv=None):
                     help="skip the comment scan (faster, loses replay signals)")
     ap.add_argument("--root", default=os.path.join(os.path.dirname(
         os.path.abspath(__file__)), ".."))
+    ap.add_argument("--merged-days", type=int, default=7,
+                    help="report comments on PRs merged in this many days (0 to skip)")
     ap.add_argument("--allow-behind", action="store_true",
                     help="triage even if HEAD is behind origin/main (buckets will be stale)")
     a = ap.parse_args(argv)
@@ -1092,6 +1117,8 @@ def main(argv=None):
     # one bulk pass over recent comments, cheaper than per-PR calls
     replays, objections = collections.defaultdict(set), collections.defaultdict(set)
     asked = {}
+    open_numbers = {p["number"] for p in prs}
+    closed_comments = []
     if not a.no_comments:
         for page in range(1, 9):
             rows = gh_api("repos/%s/issues/comments"
@@ -1107,6 +1134,9 @@ def main(argv=None):
                 fold_comment(n, (c.get("user") or {}).get("login", ""),
                              c.get("body") or "", (c.get("created_at") or "")[:10],
                              replays, objections, asked)
+                if n not in open_numbers:
+                    closed_comments.append((n, (c.get("user") or {}).get("login", ""),
+                                            c.get("body") or "", c.get("created_at") or ""))
 
     by_page = collections.defaultdict(list)
     for p in prs:
@@ -1236,6 +1266,14 @@ def main(argv=None):
             after = sh(["git", "show", "%s:%s" % (ref, page)])
             for code, where, message in bound_order(after, page, before):
                 notes.append(f"{code} {where}: {message}")
+        # The same for progress.md: an entry the branch adds out of date order.
+        if "progress.md" in p["_files"]:
+            before = sh(["git", "show", "%s:progress.md" % base]) or ""
+            after = sh(["git", "show", "%s:progress.md" % ref]) or ""
+            if before != after:
+                for code, where, message in progress_order(after.split("\n"), "progress.md",
+                                                           before.split("\n")):
+                    notes.append(f"{code} {where}: {message}")
 
         out.append({
             "number": n, "title": p["title"], "author": author,
@@ -1252,6 +1290,15 @@ def main(argv=None):
 
     order = {"SUPERSEDED": 0, "MERGEABLE": 1, "CLUSTER": 2, "HOLD": 3, "HELD": 4}
     out.sort(key=lambda r: (order[r["kind"]], r["number"]))
+
+    late = {}
+    if a.merged_days and closed_comments:
+        merged = gh_api("repos/%s/pulls?state=closed&sort=updated&direction=desc&per_page=100" % a.repo)
+        cutoff = (datetime.datetime.now(datetime.timezone.utc)
+                  - datetime.timedelta(days=a.merged_days)).strftime("%Y-%m-%dT%H:%M:%SZ")
+        merged_at = {r["number"]: r["merged_at"] for r in merged
+                     if r.get("merged_at") and r["merged_at"] >= cutoff}
+        late = post_merge_comments(closed_comments, merged_at)
 
     for kind in ("SUPERSEDED", "MERGEABLE", "CLUSTER", "HOLD", "HELD"):
         rows = [r for r in out if r["kind"] == kind]
@@ -1280,6 +1327,16 @@ def main(argv=None):
                     k for k, v in r["landed"].items() if v == "landed"))
         if not rows:
             print("  (none)")
+
+    if late:
+        print("=" * 78)
+        print("COMMENTS AFTER MERGE  (%d PRs, merged in the last %d days)" % (len(late), a.merged_days))
+        print("=" * 78)
+        print("  Read each thread: a replay, dispute or erratum may need a page note.")
+        for n in sorted(late):
+            for when, who, first, signals in sorted(late[n]):
+                print("  #%-4d %s %-16s %s%s" % (n, when[:10], who[:16], first[:70],
+                                               "  [%s]" % ",".join(signals) if signals else ""))
 
     clusters = {slot_label(s_): sorted(v) for s_, v in races.items()}
     candidates = consolidations(prs, races, separate)
@@ -1316,6 +1373,7 @@ def main(argv=None):
 
     if a.json:
         json.dump({"prs": out, "clusters": clusters, "consolidations": candidates,
+                   "comments_after_merge": {str(k): v for k, v in late.items()},
                    "consolidation_requested": {str(k): v for k, v in asked.items()}}, open(a.json, "w", encoding="utf-8"),
                   indent=1)
         print("\nwrote %s" % a.json)
