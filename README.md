@@ -39,7 +39,8 @@ Bounds for which the level of available verification is currently at minimal lev
 | [10c](https://teorth.github.io/optimizationproblems/constants/10c.html) | Spencer discrepancy constant (“six standard deviations suffice”) | 1.767766 | 2.8925 (2.69666009*) |
 | [11a](https://teorth.github.io/optimizationproblems/constants/11a.html) | $L^1$ Poincaré constant on the Hamming cube | $\sqrt{\pi/2} \approx 1.2533$ | $\pi/2 - 0.00013 \approx 1.5707$ ($\sqrt{\pi/2}$*) |
 | [11b](https://teorth.github.io/optimizationproblems/constants/11b.html) | Critical exponent for isoperimetric inequality on the Hamming cube | 0.5 | 0.5 |
-| [12](https://teorth.github.io/optimizationproblems/constants/12a.html) | The Beardwood–Halton–Hammersley constant | 0.6277 (0.66905*) | 0.8810 (0.83034*) |
+| [12a](https://teorth.github.io/optimizationproblems/constants/12a.html) | The Beardwood–Halton–Hammersley constant | 0.6277 (0.66905*) | 0.8810 (0.83034*) |
+| [12b](https://teorth.github.io/optimizationproblems/constants/12b.html) | Three-dimensional Beardwood–Halton–Hammersley (travelling salesman) constant | 0.6462 (0.6599*) | 1.0700 (0.8896*) |
 | [13a](https://teorth.github.io/optimizationproblems/constants/13a.html) | Moser's convex worm cover constant | 0.232239 (0.2395*) | 0.2564005641 (0.2485967594*) |
 | [13b](https://teorth.github.io/optimizationproblems/constants/13b.html) | Lebesgue's convex universal cover constant | 0.8355 (0.8383*) | 0.84408135 (0.8440811191*) |
 | [14](https://teorth.github.io/optimizationproblems/constants/14a.html) | Smallest $n$ for which the value of $BB(n)$ is undecidable | 6 | 432 (172*) |
@@ -170,11 +171,13 @@ Bounds for which the level of available verification is currently at minimal lev
 | [107](https://teorth.github.io/optimizationproblems/constants/107a.html) | Turán's tetrahedron density | $\frac{5}{9}$ | 0.55753 (0.557304849*) |
 | [108a](https://teorth.github.io/optimizationproblems/constants/108a.html) | Granville–Lumley constant $c\_+$ | 1.010123 (1.081972918*) | $e^\gamma \approx 1.781072418$ |
 | [108b](https://teorth.github.io/optimizationproblems/constants/108b.html) | Granville–Lumley constant $c\_-$ | $0$ | $\frac12 e^\gamma \approx 0.8905362090$ |
-| [109](https://teorth.github.io/optimizationproblems/constants/109a.html) | Planar Euclidean minimum spanning tree constant | 0.6289 (0.6433831*) | 0.7072 (0.6573556*) |
+| [109a](https://teorth.github.io/optimizationproblems/constants/109a.html) | Planar Euclidean minimum spanning tree constant | 0.6289 (0.6433831*) | 0.7072 (0.6573556*) |
+| [109b](https://teorth.github.io/optimizationproblems/constants/109b.html) | Three-dimensional random Euclidean minimum spanning tree constant | 0.5539 (0.6418*) | 0.6980 (0.6622*) |
 | [110a](https://teorth.github.io/optimizationproblems/constants/110a.html) | Minimum number of hyperplanes slicing all edges of the 7-cube | 5 (6*) | 6 |
 | [110b](https://teorth.github.io/optimizationproblems/constants/110b.html) | Minimum number of hyperplanes slicing all edges of the 8-cube | 5 (7*) | 7 |
 | [111](https://teorth.github.io/optimizationproblems/constants/111a.html) | Maximum number of triangulations of a planar point set | 9.083095 (9.0830965*) | 30 (27.2727273*) |
-| [112](https://teorth.github.io/optimizationproblems/constants/112a.html) | Random Euclidean Steiner tree constant | 0.5382 (0.5506*) | 0.7072 (0.6500859*) |
+| [112a](https://teorth.github.io/optimizationproblems/constants/112a.html) | Random Euclidean Steiner tree constant | 0.5382 (0.5506*) | 0.7072 (0.6500859*) |
+| [112b](https://teorth.github.io/optimizationproblems/constants/112b.html) | Three-dimensional random Euclidean Steiner tree constant | 0.3434 (0.4299*) | 0.6980 (0.6520*) |
 
 
 ## Recent progress
